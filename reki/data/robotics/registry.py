@@ -651,6 +651,14 @@ DATASETS: dict[str, DatasetSpec] = {
         robot_type="genie1",
         arm_action_dims=_ARMS_8_8,
     ),
+    "so101_bowls": DatasetSpec(
+        "SO-101",
+        ABSOLUTE_JOINT,
+        _cams(front_top_camera="top", wrist_camera="wrist_left"),
+        "so101",
+        root=Path("ravediamond"),
+        robot_type="so101",
+    ),
 }
 
 
