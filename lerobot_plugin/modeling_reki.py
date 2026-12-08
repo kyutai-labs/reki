@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections import deque
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, cast
 
 import numpy as np
 import torch
@@ -56,11 +56,20 @@ class RekiPolicy(PreTrainedPolicy):
         assert isinstance(config, RekiConfig)
         # lerobot-eval turns TF32 on; reki eval runs fp32 matmuls
         torch.backends.cuda.matmul.allow_tf32 = False
+        if config.backend not in ("pytorch", "duort"):
+            raise ValueError(f"config.backend must be 'pytorch' or 'duort', got {config.backend!r}")
+        if config.fast_precision not in ("bf16", "fp8"):
+            raise ValueError(
+                f"config.fast_precision must be 'bf16' or 'fp8', got {config.fast_precision!r}"
+            )
         inner = _RekiPolicy.from_pretrained(
             pretrained_name_or_path,
             device=config.device or "cuda",
             compile=config.compile,
             revision=revision,
+            backend=cast(Literal["pytorch", "duort"], config.backend),
+            fast_precision=cast(Literal["bf16", "fp8"], config.fast_precision),
+            async_slow=config.async_slow,
         )
         spec = (inner.spec.n_action_steps, inner.spec.prompt_fps)
         if (config.n_action_steps, config.fps) != spec:

@@ -13,6 +13,7 @@ pytestmark = pytest.mark.cpu
 # reki.inference.policy and the modules that RekiPolicy.from_pretrained and predict import
 # inside functions, for an exported checkpoint.
 INFERENCE_MODULES = [
+    "reki.inference.duort_backend",
     "reki.inference.policy",
     "reki.data.robotics.augmentations",
     "reki.policy.checkpoint",
