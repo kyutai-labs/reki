@@ -33,7 +33,7 @@ import argparse
 import threading
 import time
 from concurrent import futures
-from typing import Any
+from typing import Any, Literal
 
 import grpc  # type: ignore[import-not-found]
 import numpy as np
@@ -107,10 +107,19 @@ class RekiPolicyServer(PolicyServer):
         default_task: str | None,
         idle_reset_s: float,
         compile: bool = True,
+        backend: Literal["pytorch", "duort"] = "pytorch",
+        fast_precision: Literal["bf16", "fp8"] = "bf16",
+        async_slow: bool = False,
     ) -> None:
         super().__init__(config)
         self.policy = RekiPolicy.from_pretrained(
-            ckpt, device=device, dataset=dataset, compile=compile
+            ckpt,
+            device=device,
+            dataset=dataset,
+            compile=compile,
+            backend=backend,
+            fast_precision=fast_precision,
+            async_slow=async_slow,
         )
         spec = self.policy.spec
         if spec.benchmark is not None:
@@ -328,7 +337,27 @@ def main() -> None:
         default=True,
         help="Run the expert and the prefill as CUDA graphs (compiled during warmup).",
     )
+    p.add_argument(
+        "--backend",
+        choices=("pytorch", "duort"),
+        default="pytorch",
+        help="Execution backend ('pytorch' default or optional 'duort' CUDA-Graph runtime).",
+    )
+    p.add_argument(
+        "--fast_precision",
+        choices=("bf16", "fp8"),
+        default="bf16",
+        help="Action-expert precision when --backend=duort.",
+    )
+    p.add_argument(
+        "--async_slow",
+        type=str2bool,
+        default=False,
+        help="Overlap the VLM backbone asynchronously behind the action expert (--backend=duort).",
+    )
     args = p.parse_args()
+    if args.backend == "pytorch" and (args.async_slow or args.fast_precision != "bf16"):
+        p.error("--fast_precision and --async_slow require --backend=duort")
 
     server_cfg = PolicyServerConfig(
         host=args.host,
@@ -346,6 +375,9 @@ def main() -> None:
         default_task=args.default_task,
         idle_reset_s=args.idle_reset_s,
         compile=args.compile,
+        backend=args.backend,
+        fast_precision=args.fast_precision,
+        async_slow=args.async_slow,
     )
     fps = policy_server.policy.spec.prompt_fps
     server_cfg.fps = int(round(fps))

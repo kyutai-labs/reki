@@ -31,6 +31,10 @@ class RekiConfig(PreTrainedConfig):
     stats_key: str | None = None
     # Run the expert and the prefill as CUDA graphs (reki.RekiPolicy.from_pretrained)
     compile: bool = True
+    # Optional inference execution backend ("pytorch" default or "duort" CUDA-Graph runtime)
+    backend: str = "pytorch"
+    fast_precision: str = "bf16"
+    async_slow: bool = False
 
     @property
     def observation_delta_indices(self) -> None:

@@ -254,12 +254,14 @@ def test_export_from_pretrained_predict(
         return [policy.predict(images, state, "pick up the bowl") for _ in range(3)]
 
     first = episode()
+    assert isinstance(policy.policy, RekiModel)
     assert policy.policy._register_cache is not None
     for actions in first:
         assert actions.shape == (10, 7) and actions.dtype == np.float32
         assert np.isfinite(actions).all()
     cache = policy.policy._register_cache
     policy.reset()
+    assert isinstance(policy.policy, RekiModel)
     assert policy.policy._register_cache is cache and cache.n_frames == 0
     second = episode()
     for a, b in zip(first, second, strict=True):

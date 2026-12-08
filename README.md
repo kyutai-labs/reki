@@ -184,6 +184,9 @@ actions = policy.predict(
 - `policy.spec.camera_keys` and `policy.spec.state_layout` give the expected cameras and the
   state order. The images must have the orientation of the training data (for LIBERO, rotate the
   env images by 180°, see [docs/evaluation.md](docs/evaluation.md#parity-rules)).
+- Pass `backend="duort"` (plus optional `fast_precision="fp8"` and `async_slow=True`) to
+  `RekiPolicy.from_pretrained` or `--backend=duort` to `scripts/deploy/policy_server_lerobot.py`
+  to run inference through [DuoRT](https://github.com/duort-project/duort) Slow/Fast CUDA Graphs.
 
 ## Evaluation
 

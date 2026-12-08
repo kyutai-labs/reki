@@ -10,12 +10,13 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 import torch
 from PIL import Image
 
+from reki.inference.duort_backend import DuoRTRekiRunner
 from reki.inference.features import EnvObs, build_inference_sample, decode_action, model_state
 from reki.inference.spec import InferenceSpec, Stats, inference_spec_for, select_stats
 from reki.policy.configuration import RekiConfig
@@ -54,7 +55,7 @@ class RekiPolicy:
 
     def __init__(
         self,
-        policy: RekiModel,
+        policy: RekiModel | DuoRTRekiRunner,
         preprocessor: Any,
         train_cfg: TrainConfig,
         spec: InferenceSpec,
@@ -77,6 +78,10 @@ class RekiPolicy:
         use_ema: bool = True,
         compile: bool = True,
         revision: str | None = None,
+        *,
+        backend: Literal["pytorch", "duort"] = "pytorch",
+        fast_precision: Literal["bf16", "fp8"] = "bf16",
+        async_slow: bool = False,
     ) -> RekiPolicy:
         """Load a checkpoint.
 
@@ -95,12 +100,35 @@ class RekiPolicy:
             compile: on a CUDA device, compile the expert and replay the prefill as CUDA graphs
                 (``RekiModel.compile_inference``). The first predict compiles.
             revision: the Hub revision (branch, tag or commit) of a Hugging Face repo id.
+            backend: ``"pytorch"`` (default) or ``"duort"`` (optional DuoRT Slow/Fast CUDA-Graph
+                runtime).
+            fast_precision: action-expert precision (``"bf16"`` or ``"fp8"``) when
+                ``backend="duort"``.
+            async_slow: overlap the VLM backbone asynchronously behind the action expert when
+                ``backend="duort"``.
         """
+        if backend not in ("pytorch", "duort"):
+            raise ValueError(f"backend must be 'pytorch' or 'duort', got {backend!r}")
+        if backend == "pytorch" and (async_slow or fast_precision != "bf16"):
+            raise ValueError("fast_precision and async_slow require backend='duort'")
+
         from reki.policy.checkpoint import load_pretrained_weights, resolve_checkpoint
 
         ckpt_dir = resolve_checkpoint(path_or_hf_id, include_ema=use_ema, revision=revision)
         train_cfg = TrainConfig.from_checkpoint(ckpt_dir)
         spec, stats = inference_spec_for(ckpt_dir, train_cfg, dataset)
+        if backend == "duort":
+            runner = DuoRTRekiRunner(
+                ckpt_dir,
+                train_cfg,
+                spec,
+                stats,
+                device=device,
+                use_ema=use_ema,
+                fast_precision=fast_precision,
+                async_slow=async_slow,
+            )
+            return cls(runner, None, train_cfg, spec, stats, device)
         policy = build_policy(train_cfg, device).to(device)
         load_pretrained_weights(
             policy,
@@ -171,6 +199,8 @@ class RekiPolicy:
             actions in the native units and rotation format of the training dataset.
         """
         self._check_inputs(images, state)
+        if isinstance(self.policy, DuoRTRekiRunner):
+            return self.policy.predict(images, state, task, stats_key=stats_key)
         state_stats, action_stats = select_stats(self.stats, self.spec.per_task_stats, stats_key)
         obs = EnvObs(
             images=[Image.fromarray(images[k]) for k in self.spec.camera_keys],
