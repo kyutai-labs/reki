@@ -83,6 +83,7 @@ lerobot = { version = "==0.7.0", extras = ["dataset", "remote"] }
 torch = "==2.10.0"
 torchvision = "==0.25.0"
 torchcodec = "==0.10.0"
+transformers = "==5.22.1"
 flash-linear-attention = "==0.4.2"
 # Imported directly by training, eval and deployment code.
 accelerate = "*"
@@ -153,7 +154,7 @@ wand = "*"
 mujoco = "==3.3.2"
 PyOpenGL = "*"
 PyOpenGL-accelerate = "*"
-# torch comes from [tool.pixi.pypi-dependencies], transformers from [project].
+# torch and transformers come from [tool.pixi.pypi-dependencies].
 
 # data: the pretraining data pipeline (scripts/data/), not training or the PyPI package.
 # mcap (ABC recordings), MANO fits (egodex, egoverse), robosuite FK (same pins as sim-plus).
