@@ -284,6 +284,8 @@ lerobot-rollout --inference.type=remote --inference.deployment=reki \
   ([predict cadence](docs/architecture.md#inference)).
 - `server.yaml` listens on `tcp/127.0.0.1:7447` (`server_config --endpoint` changes it). Use an SSH
   tunnel or a trusted network to reach it from another machine.
+  On a trusted network, pass `--endpoint=tcp/0.0.0.0:<port>` to `server_config` and
+  `--inference.endpoint=tcp/<gpu host>:<port>` to `lerobot-rollout`.
 
 ## Pretraining
 
