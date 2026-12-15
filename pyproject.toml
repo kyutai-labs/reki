@@ -161,7 +161,6 @@ PyOpenGL-accelerate = "*"
 # chumpy's setup.py imports pip: it builds without isolation, against these.
 pip = "==25.2"
 setuptools = "==80.9.0"
-# lerobot 0.5.1 needs packaging<26.
 packaging = "==25.0"
 
 [tool.pixi.feature.data.pypi-options]
