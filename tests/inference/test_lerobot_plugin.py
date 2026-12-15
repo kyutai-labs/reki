@@ -53,11 +53,11 @@ def _batched(tree: Any) -> Any:
 
 def _lerobot_pipelines(cfg: Any, ckpt: Path, device: str) -> tuple[Any, Any, Any]:
     """The env + policy processors as ``lerobot_eval.eval_main`` builds them."""
-    from lerobot.envs.configs import LiberoEnvConfig as LiberoEnv
+    from lerobot.envs.configs import LiberoEnvConfig
     from lerobot.envs.factory import make_env_pre_post_processors
     from lerobot.policies.factory import make_pre_post_processors
 
-    env_pre, _ = make_env_pre_post_processors(LiberoEnv(), cfg)
+    env_pre, _ = make_env_pre_post_processors(LiberoEnvConfig(), cfg)
     pre, post = make_pre_post_processors(
         cfg,
         pretrained_path=str(ckpt),
@@ -73,7 +73,9 @@ def _lerobot_batch(raw: dict[str, Any], env_pre: Any, pre: Any) -> dict[str, Any
     from lerobot.envs.utils import prepare_canonical_observation
 
     # LeRobot's LIBERO sim module imports libero (the sim env)
-    canonical_observation = pytest.importorskip("lerobot.sim.integrations.libero").canonical_observation
+    canonical_observation = pytest.importorskip(
+        "lerobot.sim.integrations.libero"
+    ).canonical_observation
 
     # LeRobot's LIBERO sim returns canonical observations: rotated images, the 8-D state
     obs = prepare_canonical_observation(_batched(canonical_observation(raw)))
@@ -229,7 +231,7 @@ def test_actions_match_rollout(
     register-memory predicts under the same noise."""
     import safetensors.torch as st
     from lerobot.configs.policies import PreTrainedConfig
-    from lerobot.envs.configs import LiberoEnvConfig as LiberoEnv
+    from lerobot.envs.configs import LiberoEnvConfig
     from lerobot.policies.factory import make_policy
     from lerobot.utils.import_utils import register_third_party_plugins
 
@@ -263,7 +265,7 @@ def test_actions_match_rollout(
     assert policy_cfg.type == "reki"
     policy_cfg.pretrained_path = out
     policy = make_policy(
-        policy_cfg, env_cfg=LiberoEnv(observation_height=256, observation_width=256)
+        policy_cfg, env_cfg=LiberoEnvConfig(observation_height=256, observation_width=256)
     )
     env_pre, pre, post = _lerobot_pipelines(policy_cfg, out, "cuda")
     reki = policy.reki

@@ -67,9 +67,9 @@ A prediction runs the VLM on the new observation, computes its register tokens, 
 denoising steps. The policy keeps the registers of the last 2 frames. Call `RekiPolicy.reset()` at
 the start of each episode.
 
-- **Predict cadence.** Predict once per `history_stride_s` (1 s), the spacing of the frames in
-  training, and execute 1 s of actions in between. The evaluation, the LeRobot plugin and the
-  real-robot server follow this cadence.
+- **Predict cadence.** Predict once per `history_stride_s` (1 s) and execute 1 s of actions in
+  between. The model was trained with frames 1 s apart. The evaluation and the LeRobot plugin
+  follow this cadence.
 - **Compilation.** The model compiles on the first prediction (15–30 s).
 - **Cost.** On one H100, one chunk takes 21 ms end to end with compilation (16.5 ms of GPU
   time), and 139 ms without.

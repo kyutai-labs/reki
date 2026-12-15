@@ -149,7 +149,8 @@ on three nodes and [`sft_4n.py`](../launchers/sft_4n.py) on four. A GPU uses up 
    `gradient_accumulation_steps`. The entry needs no evaluation task.
 3. Train it with the [Slurm](#slurm) commands, or with `pixi run train` and the fields of the
    entry as flags.
-4. Serve the checkpoint ([README](../README.md#real-robot-deployment)).
+4. Export the checkpoint with `--dataset <your_dataset>` ([Export](#export)).
+5. Serve the export ([README](../README.md#real-robot-deployment)).
 
 Our UR5 runs used 50 demonstrations per task and these settings (8 H100 GPU-hours):
 

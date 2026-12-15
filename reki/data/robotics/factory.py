@@ -77,8 +77,8 @@ def delta_timestamps(
 def load_leaf(name: str, path: Path, cfg: TrainConfig) -> tuple[Any, int]:
     """(LeRobot dataset, action chunk length) of one training leaf."""
     info = load_info(path)
-    fps = info["fps"]
-    features = info["features"]
+    fps = info.fps
+    features = info.features
     cs = chunk_size_for(cfg, fps)
     spec = DATASETS[name]
     camera_keys = select_top_cameras(spec.cameras, cfg.max_cameras, available=set(features))

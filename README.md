@@ -19,6 +19,9 @@
 
 ## News
 
+- **2026-12-15:** We replaced our policy server with LeRobot's `lerobot-policy-server`
+  ([real-robot deployment](#real-robot-deployment)). We moved from LeRobot 0.5.1 to 0.7.0 and from
+  Transformers 5.3.0 to 5.22.1. `reki-vla` 0.2.0 supports Transformers 5.17 to 5.25.
 - **2026-10-20:** We published REKI on PyPI as `reki-vla` (`pip install reki-vla`), with
   inference support for the finetuned models. We moved from PyTorch 2.7 to 2.10 so that REKI no
   longer requires compiled CUDA extensions (`flash-attn` and `causal-conv1d`).
@@ -155,8 +158,8 @@ cp .env.example .env   # then edit .env
 <details>
 <summary>Version pins</summary>
 
-`pixi.lock` pins all versions, among them `torch==2.10.0`, `transformers==5.3.0`,
-`flash-linear-attention==0.4.2` and `lerobot==0.5.1`.
+`pixi.lock` pins all versions, among them `torch==2.10.0`, `transformers==5.22.1`,
+`flash-linear-attention==0.4.2` and `lerobot==0.7.0`.
 
 </details>
 
@@ -258,38 +261,27 @@ Only the model changes.
 
 ## Real-robot deployment
 
-Finetune `kyutai/reki-2b` on your robot data
-([docs/training.md](docs/training.md#finetune-on-your-robot)), export it
-([docs/training.md](docs/training.md#export)), then serve it with LeRobot's
-[`lerobot-policy-server`](https://github.com/huggingface/lerobot/blob/v0.7.0/src/lerobot/remote_inference/README.md)
-(LeRobot 0.7.0 or later, `lerobot[remote]`). The server loads the plugin through
-`register_third_party_plugins()`. Copy
-[`examples/lerobot_policy_server/server.yaml`](examples/lerobot_policy_server/server.yaml) and set the
-checkpoint path, the state, action and image names and shapes of the exported `config.json`, and your
-robot's `semantics`.
+Finetune `kyutai/reki-2b` on your robot data and export it
+([docs/training.md](docs/training.md#finetune-on-your-robot)). Serve the export with LeRobot's
+[`lerobot-policy-server`](https://github.com/huggingface/lerobot/blob/v0.7.0/src/lerobot/remote_inference/README.md).
+`semantics` is a label for the units and conventions of your robot. Give the same label to
+`lerobot-rollout` with `--inference.semantics`.
 
 ```bash
-lerobot-policy-server --config_path=examples/lerobot_policy_server/server.yaml
-# check the server without a robot
-python scripts/deploy/lerobot_remote_probe.py --deployment=reki --semantics=<semantics> --seconds=60
+pixi run python -m lerobot_policy_reki.server_config exports/my_robot --semantics=<semantics> -o server.yaml
+pixi run lerobot-policy-server --config_path=server.yaml
 # on the robot
-lerobot-rollout --inference.type=remote --inference.endpoint=tcp/127.0.0.1:7447 \
-    --inference.deployment=reki --inference.mode=chunk --inference.chunk_merge=append \
-    --inference.semantics=<semantics> \
+lerobot-rollout --inference.type=remote --inference.deployment=reki \
+    --inference.chunk_merge=append --inference.refill_seconds=0.05 \
+    --inference.semantics=<semantics> --fps=<dataset fps> \
     --robot.type=<robot type> --task="<instruction>" …
 ```
 
-- The robot sends the state names, camera names and shapes of the YAML `features`. The server
-  rejects a client whose names or order differ.
-- `execution.n_action_steps` is `history_stride_s` × fps, the `n_action_steps` of the exported
-  `config.json`. The robot plays the whole chunk before it asks again, so the server predicts once per
-  `history_stride_s` ([predict cadence](docs/architecture.md#inference)). Use `--inference.chunk_merge=append`:
-  LeRobot's default (`aligned`) replaces the queue whenever the refill threshold is reached, which asks
-  about twice per stride. The plugin logs a request that follows the previous one by less than three
-  quarters of a stride.
-- A new session resets the register memory (`RekiPolicy.reset()`). RTC is off.
-- The Zenoh endpoint defaults to `127.0.0.1`. Use an SSH tunnel or a trusted network to reach it from
-  another machine.
+- The robot uses the state, action and camera names of the recorded dataset.
+- Keep `chunk_merge=append` and `refill_seconds=0.05`: the server then predicts once per
+  `history_stride_s` from a fresh observation, as in training ([predict cadence](docs/architecture.md#inference)).
+- `server.yaml` listens on `tcp/127.0.0.1:7447` (`server_config --endpoint` changes it). Use an SSH
+  tunnel or a trusted network to reach it from another machine.
 
 ## Pretraining
 
@@ -331,7 +323,6 @@ launchers/       Slurm launchers and evaluation protocols
 configs/         finetuning config
 scripts/         training, dry run, checkpoint export
   eval/          sim evaluation, sim servers, results table, video viewer
-  deploy/        real-robot policy server and dummy client
   data/          benchmark dataset download, conversion, checks
 docs/            architecture, training, data, evaluation
 tests/           tests (cpu, hf and gpu tiers)

@@ -1,4 +1,4 @@
-# Parts adapted from Transformers v5.3.0, src/transformers/models/qwen3_5/modeling_qwen3_5.py
+# Parts adapted from Transformers v5.22.1, src/transformers/models/qwen3_5/modeling_qwen3_5.py
 # (_packed_gdn_forward, _PackedQwen3_5DecoderLayer.forward, the attention forward of
 # install_vision_varlen), changed for sequence packing. Copyright 2025 The Qwen Team and The
 # HuggingFace Inc. team. Licensed under the Apache License, Version 2.0
@@ -201,28 +201,26 @@ logging.getLogger(Qwen3_5GatedDeltaNet.__module__).addFilter(
 
 
 def install_vision_varlen(vlm: nn.Module) -> None:
-    """Patch the HF vision tower to launch fewer kernels and host ops. The math is the same.
-
-    - Attention: one ``varlen_attn`` call per layer replaces HF's per-image SDPA loop.
-      The device copy of ``cu_seqlens`` is made once per tower call.
-    - Position tables: HF's ``rot_pos_emb`` / ``fast_pos_embed_interpolate`` are per-image
-      Python loops. The patch computes them once per distinct grid and tiles the result. The
-      rows of each image depend only on its own grid.
-    """
+    """Patch the HF vision tower to launch fewer kernels and host ops. The math is the same:
+    one ``varlen_attn`` call per layer replaces HF's per-image SDPA loop. The device copy of
+    ``cu_seqlens`` is made once per tower call."""
     visual = getattr(getattr(vlm, "model", vlm), "visual", None)
     if visual is None:
         raise RuntimeError("install_vision_varlen: vision tower not found")
     # The patched forward re-implements HF's: refuse any layout it does not cover.
-    # transformers 5.3 passes ``rotary_pos_emb``; 5.22 dropped it and passes ``max_seqlen``.
-    expected_sigs = [
-        ["self", "hidden_states", "cu_seqlens", "rotary_pos_emb", "position_embeddings", "kwargs"],
-        ["self", "hidden_states", "cu_seqlens", "position_embeddings", "max_seqlen", "kwargs"],
+    expected_sig = [
+        "self",
+        "hidden_states",
+        "cu_seqlens",
+        "position_embeddings",
+        "max_seqlen",
+        "kwargs",
     ]
     for blk in visual.blocks:
         attn = blk.attn
         sig = list(inspect.signature(type(attn).forward).parameters)
         children = sorted(n for n, _ in attn.named_children())
-        if sig not in expected_sigs or children != ["proj", "qkv"]:
+        if sig != expected_sig or children != ["proj", "qkv"]:
             raise RuntimeError(
                 f"install_vision_varlen: unexpected {type(attn).__name__} layout "
                 f"(forward params {sig}, children {children})"
@@ -238,7 +236,6 @@ def install_vision_varlen(vlm: nn.Module) -> None:
         self: Any,
         hidden_states: torch.Tensor,
         cu_seqlens: torch.Tensor,
-        rotary_pos_emb: torch.Tensor | None = None,
         position_embeddings: tuple[torch.Tensor, torch.Tensor] | None = None,
         max_seqlen: int | None = None,
         **kwargs: Any,
@@ -268,23 +265,6 @@ def install_vision_varlen(vlm: nn.Module) -> None:
 
     for blk in visual.blocks:
         blk.attn.forward = types.MethodType(attn_forward, blk.attn)
-
-    # Bound via MethodType (not closures over bound methods) so a deepcopy rebinds to the copy.
-    def per_grid(fn: Any) -> Any:
-        def tiled(self: Any, grid_thw: torch.Tensor) -> torch.Tensor:
-            rows = [tuple(r) for r in grid_thw.tolist()]
-            uniq = {
-                r: fn(self, torch.tensor([r], dtype=grid_thw.dtype)) for r in dict.fromkeys(rows)
-            }
-            return torch.cat([uniq[r] for r in rows])
-
-        return tiled
-
-    # transformers 5.22 computes both tables with module-level functions inside ``forward``.
-    for name in ("rot_pos_emb", "fast_pos_embed_interpolate"):
-        if not hasattr(type(visual), name):
-            continue
-        setattr(visual, name, types.MethodType(per_grid(getattr(type(visual), name)), visual))
 
 
 def _packed_gdn_forward(
@@ -340,7 +320,7 @@ def _packed_gdn_forward(
         cu_seqlens_cpu=cu_seqlens_cpu,
     )
 
-    # FLA's fused gated norm, as transformers 5.3 picks with FLA installed (5.22 uses torch's)
+    # FLA's fused gated norm, as in training (transformers 5.3 with FLA). 5.22 uses torch's.
     core_attn_out = rms_norm_gated(
         core_attn_out.reshape(-1, attn.head_v_dim),
         z.reshape(-1, attn.head_v_dim),

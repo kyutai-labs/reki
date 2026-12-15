@@ -301,7 +301,7 @@ action = post(policy.select_action(pre(batch)))  # [1, action_dim]
 
 To run all our benchmarks with `lerobot-eval`, use the env type `reki` of the plugin
 ([`env_reki.py`](../lerobot_plugin/env_reki.py)). It uses the evaluation protocol of
-`scripts/eval/rollout.py`. LeRobot itself has a simulator only for LIBERO.
+`scripts/eval/rollout.py`.
 
 | Option | Meaning |
 |---|---|
@@ -364,5 +364,5 @@ pixi run lerobot-eval --policy.path=kyutai/reki-2b-robocasa365 --env.type=reki \
 
 `lerobot-eval` writes `eval_info.json`, not the `results.json` files of `rollout.py`.
 
-For a real robot, serve the plugin with `lerobot-policy-server`
+For a real robot, serve the export with `lerobot-policy-server`
 ([README](../README.md#real-robot-deployment)).

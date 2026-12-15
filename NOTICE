@@ -20,13 +20,11 @@ reki/vlm/adarms_base.py
 
 reki/data/robotics/lerobot_patches.py (parts)
   Adapted from LeRobot (https://github.com/huggingface/lerobot @ aa9cc9bd43e9eba92a32aaadde2a09c90b5836cf):
-  the two uint8 decoders and _BoundedDecoderCache from src/lerobot/datasets/video_utils.py,
-  dedup_video_check from src/lerobot/datasets/dataset_reader.py. Changed: uint8 output, bounded
-  decoder cache, one stat per video file.
+  dedup_video_check from src/lerobot/datasets/dataset_reader.py. Changed: one stat per video file.
   Copyright 2024 The HuggingFace Inc. team. Apache License 2.0.
 
 reki/vlm/qwen3_5/hf_patches.py (parts)
-  Adapted from Transformers (https://github.com/huggingface/transformers @ v5.3.0),
+  Adapted from Transformers (https://github.com/huggingface/transformers @ v5.22.1),
   src/transformers/models/qwen3_5/modeling_qwen3_5.py: _packed_gdn_forward from
   Qwen3_5GatedDeltaNet.forward, _PackedQwen3_5DecoderLayer.forward from
   Qwen3_5DecoderLayer.forward, and the attention forward of install_vision_varlen from

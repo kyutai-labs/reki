@@ -12,7 +12,7 @@ pytestmark = pytest.mark.cpu
 
 @pytest.fixture
 def hub_calls(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    import httpx
+    import httpx2
     import huggingface_hub
     from huggingface_hub.errors import RepositoryNotFoundError
 
@@ -20,7 +20,7 @@ def hub_calls(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
     def snapshot_download(repo_id: str, **kwargs: object) -> str:
         calls.append(repo_id)
-        response = httpx.Response(404, request=httpx.Request("GET", "https://huggingface.co"))
+        response = httpx2.Response(404, request=httpx2.Request("GET", "https://huggingface.co"))
         raise RepositoryNotFoundError("404", response=response)
 
     monkeypatch.setattr(huggingface_hub, "snapshot_download", snapshot_download)

@@ -83,7 +83,6 @@ lerobot = { version = "==0.7.0", extras = ["dataset", "remote"] }
 torch = "==2.10.0"
 torchvision = "==0.25.0"
 torchcodec = "==0.10.0"
-transformers = "==5.22.1"
 flash-linear-attention = "==0.4.2"
 # Imported directly by training, eval and deployment code.
 accelerate = "*"
@@ -92,7 +91,7 @@ fsspec = "*"
 tqdm = "*"
 pyarrow = "*"
 imageio = "*"
-# imageio's mp4 writer (eval videos); LeRobot 0.5 pulled it in, 0.7 does not.
+# imageio's mp4 writer for eval videos.
 imageio-ffmpeg = "*"
 
 [tool.pixi.activation.env]
@@ -154,7 +153,7 @@ wand = "*"
 mujoco = "==3.3.2"
 PyOpenGL = "*"
 PyOpenGL-accelerate = "*"
-# torch and transformers come from [tool.pixi.pypi-dependencies].
+# torch comes from [tool.pixi.pypi-dependencies], transformers from [project].
 
 [tool.pixi.tasks]
 # Uses every visible GPU (multi-GPU when more than one); bf16 is set in train.py.
