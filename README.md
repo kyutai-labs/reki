@@ -21,7 +21,7 @@
 
 - **2026-12-15:** We replaced our policy server with LeRobot's `lerobot-policy-server`
   ([real-robot deployment](#real-robot-deployment)). We moved from LeRobot 0.5.1 to 0.7.0 and from
-  Transformers 5.3.0 to 5.22.1. `reki-vla` 0.2.0 supports Transformers 5.17 to 5.25.
+  Transformers 5.3.0 to 5.25.1. `reki-vla` 0.2.0 supports Transformers 5.17 to 5.25.
 - **2026-11-26:** We released the data curation and pretraining code of REKI, with all
   pretraining data from public sources ([docs/pretraining_data.md](docs/pretraining_data.md),
   [docs/training.md](docs/training.md)).
@@ -160,9 +160,11 @@ cp .env.example .env   # then edit .env
 [`.env.example`](.env.example) lists all of them.
 
 <details>
-<summary>Version pins</summary>
+<summary>Versions</summary>
 
-`pixi.lock` pins all versions, among them `torch==2.10.0`, `transformers==5.22.1`,
+`reki-vla` supports `torch` 2.10 to 2.14, `transformers` 5.17 to 5.25 and
+`flash-linear-attention` 0.4.2 to 0.4.x. The pixi environments use the versions in
+`pixi.lock`, among them `torch==2.10.0`, `transformers==5.25.1`,
 `flash-linear-attention==0.4.2` and `lerobot==0.7.0`.
 
 </details>

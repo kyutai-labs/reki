@@ -199,8 +199,9 @@ class Qwen3_5VLMWithExpert(Qwen3_5ExpertInference, nn.Module):
         # then install_vision_varlen replaces its attention with varlen_attn.
         attn_implementation = {"text_config": TEXT_VARLEN_ATTENTION, "vision_config": "sdpa"}
         if load_vlm_weights:
+            # Recent Transformers (5.25 and maybe earlier) swap layers for Hub kernels by default; keep ours.
             vlm = AutoModelForImageTextToText.from_pretrained(
-                model_id, dtype=dtype, attn_implementation=attn_implementation
+                model_id, dtype=dtype, attn_implementation=attn_implementation, use_kernels=False
             )
         else:
             # No random init (~90 s on CPU): the checkpoint load overwrites every VLM weight.

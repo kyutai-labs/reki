@@ -229,6 +229,7 @@ class TinyQwenAuto:
 
         if model_id != QWEN:
             raise ValueError(f"tiny Qwen stands in for {QWEN} only, got {model_id!r}")
+        kwargs.pop("use_kernels", None)  # a from_pretrained option, not a model argument
         with torch.random.fork_rng(devices=[]):
             torch.manual_seed(1234)
             model = AutoModelForImageTextToText.from_config(tiny_qwen_config(), **kwargs)

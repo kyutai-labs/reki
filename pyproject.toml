@@ -83,7 +83,6 @@ lerobot = { version = "==0.7.0", extras = ["dataset", "remote"] }
 torch = "==2.10.0"
 torchvision = "==0.25.0"
 torchcodec = "==0.10.0"
-transformers = "==5.22.1"
 flash-linear-attention = "==0.4.2"
 # Imported directly by training, eval and deployment code.
 accelerate = "*"
@@ -149,12 +148,13 @@ gym = "==0.25.2"
 future = "==0.18.2"
 # LIBERO-Plus runtime deps (extra_requirements.txt + imports in libero/libero/envs/).
 easydict = "*"
+matplotlib = "*"
 scikit-image = "*"
 wand = "*"
 mujoco = "==3.3.2"
 PyOpenGL = "*"
 PyOpenGL-accelerate = "*"
-# torch and transformers come from [tool.pixi.pypi-dependencies].
+# torch comes from [tool.pixi.pypi-dependencies], transformers from [project].
 
 # data: the pretraining data pipeline (scripts/data/), not training or the PyPI package.
 # mcap (ABC recordings), MANO fits (egodex, egoverse), robosuite FK (same pins as sim-plus).

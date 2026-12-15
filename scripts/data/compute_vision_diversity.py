@@ -25,7 +25,7 @@ import threading
 from collections import deque
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import av
 import numpy as np
@@ -167,7 +167,7 @@ def main() -> None:
 
     from transformers import AutoImageProcessor, AutoModel
 
-    processor = AutoImageProcessor.from_pretrained(args.model)
+    processor = cast("BaseImageProcessor", AutoImageProcessor.from_pretrained(args.model))
     model = AutoModel.from_pretrained(args.model).cuda().eval()
     out = Path(cfg.vision_diversity_path)
     for name in names:
