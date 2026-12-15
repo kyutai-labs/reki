@@ -6,7 +6,7 @@
 ``LeRobotDataset`` is built (``lerobot_io.load_lerobot_dir``).
 
 1. A decoder cache of 8 videos instead of LeRobot's 100, to bound the open decoders and file
-   handles of each data-loader worker.
+   handles of each data-loader worker. torchcodec failures raise ``VideoDecodeError``.
 2. One stat per video file. ``DatasetReader._check_cached_episodes_sufficient`` runs inside
    every ``LeRobotDataset(...)`` and stats one path per episode and video key. v3.0 packs many
    episodes into each mp4, so most of these paths repeat. The replacement stats each video
@@ -28,6 +28,13 @@ import torch
 logger = logging.getLogger(__name__)
 
 _installed = False
+
+
+class VideoDecodeError(OSError):
+    """torchcodec could not open or decode a video file (corrupt or truncated). torchcodec
+    raises a bare RuntimeError; this type lets the dataset retry only decode failures."""
+
+
 original_video_check: Any = None
 """LeRobot's ``_check_cached_episodes_sufficient``, kept by ``install_lerobot_patches``."""
 
@@ -41,10 +48,25 @@ def install_lerobot_patches() -> None:
     from lerobot.datasets.dataset_reader import DatasetReader
 
     vu._default_decoder_cache = vu.VideoDecoderCache(max_size=8)
+    vu.decode_video_frames_torchcodec = _raising_video_decode_error(
+        vu.decode_video_frames_torchcodec
+    )
     original_video_check = DatasetReader._check_cached_episodes_sufficient
     DatasetReader._check_cached_episodes_sufficient = dedup_video_check  # type: ignore[method-assign]
     _installed = True
     logger.info("Installed the LeRobot patches (decoder cache, deduplicated video check).")
+
+
+def _raising_video_decode_error(decode: Any) -> Any:
+    """``decode`` with torchcodec's RuntimeError raised as ``VideoDecodeError``."""
+
+    def wrapped(video_path: Any, *args: Any, **kwargs: Any) -> torch.Tensor:
+        try:
+            return decode(video_path, *args, **kwargs)
+        except RuntimeError as e:
+            raise VideoDecodeError(f"torchcodec could not decode {video_path}: {e}") from e
+
+    return wrapped
 
 
 @contextlib.contextmanager
