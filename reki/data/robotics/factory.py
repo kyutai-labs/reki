@@ -300,7 +300,7 @@ def make_val_dataset(cfg: TrainConfig, dataset_name: str) -> CombinedLeRobotData
         validate_action_pace({dataset_name: cfg.action_pace[dataset_name]}, [dataset_name])
     root = find_lerobot_dir(dataset_name, root=dataset_root(dataset_name))
     info = load_info(root)
-    video_keys = [k for k, ft in info["features"].items() if ft["dtype"] == "video"]
+    video_keys = [k for k, ft in info.features.items() if ft["dtype"] == "video"]
     cameras = DATASETS[dataset_name].cameras
     if cameras and video_keys and not set(video_keys) & set(cameras):
         raise ValueError(
