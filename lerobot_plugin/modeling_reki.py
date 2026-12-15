@@ -76,7 +76,7 @@ class RekiPolicy(PreTrainedPolicy):
         self._queue.clear()
 
     def chunk_inference_spec(self) -> ChunkPolicySpec:
-        """Each request returns the ``n_action_steps`` actions the robot plays before the next one."""
+        """Each request returns the ``n_action_steps`` actions played before the next request."""
         steps = self.config.n_action_steps
         return ChunkPolicySpec(prediction_steps=steps, execution_steps=steps)
 

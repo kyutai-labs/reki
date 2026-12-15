@@ -1,9 +1,11 @@
 """Write the ``lerobot-policy-server`` YAML of an exported checkpoint.
 
-    pixi run python -m lerobot_policy_reki.server_config <export_dir> --semantics=<label> -o server.yaml
+    pixi run python -m lerobot_policy_reki.server_config <export_dir> --semantics=<label> \
+        -o server.yaml
 
-The names, shapes, fps and chunk size come from the exported ``config.json``. ``--semantics`` labels the units
-and conventions of your robot. Give the same label to ``lerobot-rollout --inference.semantics``.
+The names, shapes, fps and chunk size come from the exported ``config.json``. ``--semantics``
+labels the units and conventions of your robot. Give the same label to
+``lerobot-rollout --inference.semantics``.
 """
 
 from __future__ import annotations

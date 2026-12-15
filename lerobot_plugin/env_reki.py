@@ -105,7 +105,7 @@ class RekiEnv(EnvConfig):
         return __name__
 
     def sim_settings(self) -> dict[str, Any]:
-        # One suite, ``reki``: ``--env.task`` lists rollout tasks, which ``gym_kwargs`` passes on
+        # All tasks form one suite, ``reki``. ``gym_kwargs`` passes on the ``--env.task`` list.
         return {**super().sim_settings(), "task": "reki"}
 
     def create_envs(

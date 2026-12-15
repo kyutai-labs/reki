@@ -364,5 +364,5 @@ pixi run lerobot-eval --policy.path=kyutai/reki-2b-robocasa365 --env.type=reki \
 
 `lerobot-eval` writes `eval_info.json`, not the `results.json` files of `rollout.py`.
 
-For a real robot, serve the export with `lerobot-policy-server`
+For a real robot, serve the exported checkpoint with `lerobot-policy-server`
 ([README](../README.md#real-robot-deployment)).

@@ -84,7 +84,7 @@ def task_ids_for_axis(suite_name: str, axis: str) -> list[int]:
 def _patch_libero_init_states_loader() -> None:
     """Load init states through the suite's ``get_task_init_states``: LIBERO-Plus maps its
     perturbed tasks to the 10 base init files. LeRobot does it only with ``is_libero_plus=True``,
-    which ``make_libero_env`` does not pass. Also defaults ``torch.load`` to ``weights_only=False``
+    which our ``make_libero_env`` does not pass. Also defaults ``torch.load`` to ``weights_only=False``
     during the call (LIBERO-Plus on torch >= 2.6)."""
     import lerobot.sim.integrations.libero as le
 

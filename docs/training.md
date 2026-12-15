@@ -150,14 +150,14 @@ on three nodes and [`sft_4n.py`](../launchers/sft_4n.py) on four. A GPU uses up 
 3. Train it with the [Slurm](#slurm) commands, or with `pixi run train` and the fields of the
    entry as flags.
 4. Export the checkpoint with `--dataset <your_dataset>` ([Export](#export)).
-5. Serve the export ([README](../README.md#real-robot-deployment)).
+5. Serve the exported checkpoint ([README](../README.md#real-robot-deployment)).
 
 Our UR5 runs used 50 demonstrations per task and these settings (8 H100 GPU-hours):
 
 - `steps=3500`, at a global batch of 360
 - `lr=5e-5`, `backbone_lr_scale=0.1`, `decay_steps=500`
 - `chunk_duration_s=2.0`: 2 s action chunks
-- `history_stride_s=1.0`: the policy replans every second during asynchronous inference
+- `history_stride_s=1.0`: the policy predicts a chunk every second
 
 ### Export
 

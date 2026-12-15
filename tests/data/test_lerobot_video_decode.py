@@ -1,4 +1,4 @@
-"""LeRobot still decodes videos to uint8 with the reki patches installed."""
+"""LeRobot decodes videos to uint8 with the reki patches installed."""
 
 from __future__ import annotations
 

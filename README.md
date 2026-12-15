@@ -262,13 +262,14 @@ Only the model changes.
 ## Real-robot deployment
 
 Finetune `kyutai/reki-2b` on your robot data and export it
-([docs/training.md](docs/training.md#finetune-on-your-robot)). Serve the export with LeRobot's
-[`lerobot-policy-server`](https://github.com/huggingface/lerobot/blob/v0.7.0/src/lerobot/remote_inference/README.md).
-`semantics` is a label for the units and conventions of your robot. Give the same label to
-`lerobot-rollout` with `--inference.semantics`.
+([docs/training.md](docs/training.md#finetune-on-your-robot)). Serve the exported checkpoint with
+LeRobot's [`lerobot-policy-server`](https://github.com/huggingface/lerobot/blob/v0.7.0/src/lerobot/remote_inference/README.md).
+In the commands below, `<semantics>` names the units and conventions of your robot. The server and
+`lerobot-rollout` must get the same name.
 
 ```bash
-pixi run python -m lerobot_policy_reki.server_config exports/my_robot --semantics=<semantics> -o server.yaml
+pixi run python -m lerobot_policy_reki.server_config exports/my_robot --semantics=<semantics> \
+    -o server.yaml
 pixi run lerobot-policy-server --config_path=server.yaml
 # on the robot
 lerobot-rollout --inference.type=remote --inference.deployment=reki \
@@ -279,7 +280,8 @@ lerobot-rollout --inference.type=remote --inference.deployment=reki \
 
 - The robot uses the state, action and camera names of the recorded dataset.
 - Keep `chunk_merge=append` and `refill_seconds=0.05`: the server then predicts once per
-  `history_stride_s` from a fresh observation, as in training ([predict cadence](docs/architecture.md#inference)).
+  `history_stride_s` from a fresh observation, as in training
+  ([predict cadence](docs/architecture.md#inference)).
 - `server.yaml` listens on `tcp/127.0.0.1:7447` (`server_config --endpoint` changes it). Use an SSH
   tunnel or a trusted network to reach it from another machine.
 

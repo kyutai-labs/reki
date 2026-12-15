@@ -1,10 +1,12 @@
 # Parts adapted from LeRobot (github.com/huggingface/lerobot @ aa9cc9bd43e9eba92a32aaadde2a09c90b5836cf),
-# src/lerobot/datasets/dataset_reader.py: changed to stat each video file once. Copyright 2024 The HuggingFace Inc. team. Licensed
-# under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). See NOTICE.
+# src/lerobot/datasets/dataset_reader.py: changed to stat each video file once. Copyright 2024 The
+# HuggingFace Inc. team. Licensed under the Apache License, Version 2.0
+# (http://www.apache.org/licenses/LICENSE-2.0). See NOTICE.
 """Patches to the pinned LeRobot, installed by ``install_lerobot_patches()`` before a
 ``LeRobotDataset`` is built (``lerobot_io.load_lerobot_dir``).
 
-1. A decoder cache of 8 videos per process, instead of LeRobot's 100.
+1. A decoder cache of 8 videos instead of LeRobot's 100, to bound the open decoders and file
+   handles of each data-loader worker.
 2. One stat per video file. ``DatasetReader._check_cached_episodes_sufficient`` runs inside
    every ``LeRobotDataset(...)`` and stats one path per episode and video key. v3.0 packs many
    episodes into each mp4, so most of these paths repeat. The replacement stats each video

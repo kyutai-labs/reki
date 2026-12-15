@@ -320,7 +320,7 @@ def _packed_gdn_forward(
         cu_seqlens_cpu=cu_seqlens_cpu,
     )
 
-    # FLA's fused gated norm, as in training (transformers 5.3 with FLA). 5.22 uses torch's.
+    # FLA's fused gated norm, which training used with Transformers 5.3.0 (5.22.1 uses a torch one).
     core_attn_out = rms_norm_gated(
         core_attn_out.reshape(-1, attn.head_v_dim),
         z.reshape(-1, attn.head_v_dim),
