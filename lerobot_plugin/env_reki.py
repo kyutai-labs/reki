@@ -104,6 +104,15 @@ class RekiEnv(EnvConfig):
     def package_name(self) -> str:
         return __name__
 
+    def sim_settings(self) -> dict[str, Any]:
+        # One suite, ``reki``: ``--env.task`` lists rollout tasks, which ``gym_kwargs`` passes on
+        return {**super().sim_settings(), "task": "reki"}
+
+    def create_envs(
+        self, n_envs: int, use_async_envs: bool = False
+    ) -> dict[str, dict[int, gym.vector.VectorEnv]]:
+        return {"reki": {0: self.create_env(n_envs=n_envs, use_async_envs=use_async_envs)}}
+
     @property
     def gym_id(self) -> str:
         return GYM_ID
@@ -256,10 +265,11 @@ class RekiSimEnv(gym.Env):
         self._env: Any = None
         self._rng = np.random.default_rng()
         self._obs: dict[str, Any] = {}
-        self._autoreset = False
         self.task = ""
         self.task_description = ""
-        self._max_episode_steps = 0
+        # LeRobot reads it once, before any reset: step() truncates at the task's cap
+        self._max_episode_steps = 2**31 - 1
+        self._cap = self._t = 0
 
     def _observe(self, raw: dict[str, Any]) -> dict[str, Any]:
         if self.benchmark == "libero":
@@ -269,12 +279,6 @@ class RekiSimEnv(gym.Env):
         return server_dataset_frame(raw, self.frame)
 
     def reset(self, *, seed: int | None = None, options: dict | None = None) -> tuple[dict, dict]:
-        # The vector env resets right after a terminal step; lerobot-eval then resets again to
-        # start the next episode. Answer the first with the final observation: the rollout
-        # resets once per episode (a RoboTwin reset can search seeds for minutes).
-        if self._autoreset:
-            self._autoreset = False
-            return self._obs, {}
         unit, ep = next(self._episodes, (None, None))
         if unit is None:
             raise RuntimeError("every episode of the grid ran: lower --eval.n_episodes")
@@ -283,12 +287,13 @@ class RekiSimEnv(gym.Env):
             self._unit = unit
             self._env = self.adapter.make_env(unit)
             cap = self._env.max_episode_steps
-            self._max_episode_steps = -(-cap // self.n_action_steps) * self.n_action_steps
+            self._cap = -(-cap // self.n_action_steps) * self.n_action_steps
             self._rng = np.random.default_rng(self.seed_base)
             self.task = unit.key
-            print(f"[reki env] {unit.key} (cap={self._max_episode_steps})")
+            print(f"[reki env] {unit.key} (cap={self._cap})")
         ep_seed = int(self._rng.integers(0, 2**31 - 1))
         torch.manual_seed(ep_seed)
+        self._t = 0
         self._obs = self._observe(self._env.reset(ep_seed, episode=ep))
         return self._obs, {"seed": ep_seed}
 
@@ -298,7 +303,8 @@ class RekiSimEnv(gym.Env):
         )
         self._obs = self._observe(raw)
         terminated = success or terminated
-        self._autoreset = terminated or truncated
+        self._t += 1
+        truncated = truncated or self._t >= self._cap
         return self._obs, float(success), terminated, truncated, {"is_success": success}
 
     def render(self) -> np.ndarray:

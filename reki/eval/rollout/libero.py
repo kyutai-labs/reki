@@ -64,7 +64,7 @@ def quat_xyzw_to_axisangle(q: np.ndarray) -> np.ndarray:
 def task_ids_for_axis(suite_name: str, axis: str) -> list[int]:
     """The task ids of a LIBERO-Plus suite in one perturbation category (``axis``, e.g.
     "Camera Viewpoints"), from the suite's ``benchmark/task_classification.json``."""
-    from lerobot.envs.libero import _get_suite
+    from lerobot.sim.integrations.libero import _get_suite
     from libero.libero import get_libero_path  # type: ignore[import-not-found]
 
     tc_path = Path(get_libero_path("benchmark_root")) / "benchmark" / "task_classification.json"
@@ -85,7 +85,7 @@ def _patch_libero_init_states_loader() -> None:
     """Load init states through the suite's ``get_task_init_states``: LIBERO-Plus maps its
     perturbed tasks to the 10 base init files, which lerobot's loader does not. Also defaults
     ``torch.load`` to ``weights_only=False`` during the call (LIBERO-Plus on torch >= 2.6)."""
-    import lerobot.envs.libero as le
+    import lerobot.sim.integrations.libero as le
 
     if getattr(le, "_init_states_patched", False):
         return
@@ -96,14 +96,14 @@ def _patch_libero_init_states_loader() -> None:
         kwargs.setdefault("weights_only", False)
         return orig_torch_load(*args, **kwargs)
 
-    def patched(task_suite: Any, i: int) -> Any:
+    def patched(task_suite: Any, i: int, *args: Any, **kwargs: Any) -> Any:
         if hasattr(task_suite, "get_task_init_states"):
             torch.load = torch_load_compat
             try:
                 return task_suite.get_task_init_states(i)
             finally:
                 torch.load = orig_torch_load
-        return orig(task_suite, i)
+        return orig(task_suite, i, *args, **kwargs)
 
     le.get_task_init_states = patched
     le._init_states_patched = True  # type: ignore[attr-defined]
@@ -111,7 +111,7 @@ def _patch_libero_init_states_loader() -> None:
 
 def make_libero_env(task: str, task_id: int = 0, n_steps_wait: int = 10) -> Any:
     """One single-task LIBERO env (no vector wrapper)."""
-    from lerobot.envs.libero import LiberoEnv, _get_suite
+    from lerobot.sim.integrations.libero import LiberoEnv, _get_suite
 
     _patch_libero_init_states_loader()
     return LiberoEnv(

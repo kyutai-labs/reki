@@ -22,6 +22,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from fla.modules.conv import causal_conv1d
+from fla.modules.fused_norm_gate import rms_norm_gated
 from fla.ops.gated_delta_rule import chunk_gated_delta_rule
 from transformers import AttentionInterface
 from transformers.models.qwen3_5.modeling_qwen3_5 import (
@@ -339,8 +340,14 @@ def _packed_gdn_forward(
         cu_seqlens_cpu=cu_seqlens_cpu,
     )
 
-    core_attn_out = attn.norm(
-        core_attn_out.reshape(-1, attn.head_v_dim), z.reshape(-1, attn.head_v_dim)
+    # FLA's fused gated norm, as transformers 5.3 picks with FLA installed (5.22 uses torch's)
+    core_attn_out = rms_norm_gated(
+        core_attn_out.reshape(-1, attn.head_v_dim),
+        z.reshape(-1, attn.head_v_dim),
+        attn.norm.weight,
+        None,
+        activation=attn.activation,
+        eps=attn.layer_norm_epsilon,
     )
     return attn.out_proj(core_attn_out.reshape(batch_size, seq_len, -1))
 
