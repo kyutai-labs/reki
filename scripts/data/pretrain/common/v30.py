@@ -528,13 +528,14 @@ def _feature(arr: np.ndarray) -> dict:
 
 
 def _encode(frames: np.ndarray, path: Path, fps: int) -> None:
+    from lerobot.configs.video import VideoEncoderConfig
     from lerobot.datasets.video_utils import encode_video_frames
     from PIL import Image
 
     with tempfile.TemporaryDirectory(dir=path.parent) as imgs:
         for i, frame in enumerate(frames):
             Image.fromarray(frame).save(Path(imgs) / f"frame-{i:06d}.png")
-        encode_video_frames(imgs, path, fps, **ENCODER)
+        encode_video_frames(imgs, path, fps, video_encoder=VideoEncoderConfig(**ENCODER))
 
 
 class _VideoFiles:
@@ -591,7 +592,7 @@ def write_leaf(
     out: Path,
     fps: int,
     robot_type: str,
-    data_file_mb: int = DATA_FILE_MB,
+    data_file_mb: float = DATA_FILE_MB,
 ) -> None:
     """Write ``episodes`` (in order, renumbered from 0) as a v3.0 leaf at ``out``: data parquets,
     ``meta/{info.json, episodes/, tasks.parquet, stats.json}`` and videos."""
@@ -599,7 +600,7 @@ def write_leaf(
     from datasets import Dataset
     from lerobot.datasets.compute_stats import get_feature_stats
     from lerobot.datasets.io_utils import write_episodes, write_info, write_stats, write_tasks
-    from lerobot.datasets.utils import DEFAULT_DATA_PATH, DEFAULT_VIDEO_PATH
+    from lerobot.datasets.utils import DEFAULT_DATA_PATH, DEFAULT_VIDEO_PATH, DatasetInfo
     from lerobot.datasets.video_utils import get_video_info
 
     if out.exists():
@@ -736,7 +737,7 @@ def write_leaf(
         "video_path": DEFAULT_VIDEO_PATH if videos else None,
         "features": features,
     }
-    write_info(info, out)
+    write_info(DatasetInfo.from_dict(info), out)
     write_tasks(
         pd.DataFrame(
             {"task_index": list(tasks.values())}, index=pd.Index(list(tasks), name="task")

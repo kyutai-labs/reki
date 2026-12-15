@@ -54,7 +54,7 @@ def test_passthrough_keeps_values_and_video_segments(
     eps = _episodes(3, frames=True)
     source = HfSnapshot("test/bridge", "0" * 40)
     src = upstream_dir(tmp_path, source)
-    write_leaf(eps, src, fps=10, robot_type="test", data_file_mb=0)
+    write_leaf(eps, src, fps=10, robot_type="test", data_file_mb=1e-6)
     full = Pin((source,), episodes=3, frames=15)
     kept = list(select) if select is not None else [0, 1, 2]
     pin = Pin(

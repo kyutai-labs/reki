@@ -199,8 +199,9 @@ class Qwen3_5VLMWithExpert(Qwen3_5ExpertInference, nn.Module):
         # then install_vision_varlen replaces its attention with varlen_attn.
         attn_implementation = {"text_config": TEXT_VARLEN_ATTENTION, "vision_config": "sdpa"}
         if load_vlm_weights:
+            # Recent Transformers (5.25 and maybe earlier) swap layers for Hub kernels by default; keep ours.
             vlm = AutoModelForImageTextToText.from_pretrained(
-                model_id, dtype=dtype, attn_implementation=attn_implementation
+                model_id, dtype=dtype, attn_implementation=attn_implementation, use_kernels=False
             )
         else:
             # No random init (~90 s on CPU): the checkpoint load overwrites every VLM weight.
@@ -407,7 +408,8 @@ class Qwen3_5VLMWithExpert(Qwen3_5ExpertInference, nn.Module):
             with torch.profiler.record_function("vision_encode"):
                 vision_out = self.mm_model.get_image_features(  # type: ignore[attr-defined]
                     pixel_values=torch.cat(px).to(device=device, dtype=dtype),
-                    image_grid_thw=torch.cat(gx),
+                    # HF builds the vision position tables on the device of grid_thw
+                    image_grid_thw=torch.cat(gx).to(device),
                 )
             image_features = torch.cat(vision_out.pooler_output, dim=0)
             seg_has_px = torch.tensor(with_px).repeat_interleave(torch.tensor(lens))

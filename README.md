@@ -19,6 +19,9 @@
 
 ## News
 
+- **2026-12-15:** We replaced our policy server with LeRobot's `lerobot-policy-server`
+  ([real-robot deployment](#real-robot-deployment)). We moved from LeRobot 0.5.1 to 0.7.0 and from
+  Transformers 5.3.0 to 5.25.1. `reki-vla` 0.2.0 supports Transformers 5.17 to 5.25.
 - **2026-11-26:** We released the data curation and pretraining code of REKI, with all
   pretraining data from public sources ([docs/pretraining_data.md](docs/pretraining_data.md),
   [docs/training.md](docs/training.md)).
@@ -157,10 +160,12 @@ cp .env.example .env   # then edit .env
 [`.env.example`](.env.example) lists all of them.
 
 <details>
-<summary>Version pins</summary>
+<summary>Versions</summary>
 
-`pixi.lock` pins all versions, among them `torch==2.10.0`, `transformers==5.3.0`,
-`flash-linear-attention==0.4.2` and `lerobot==0.5.1`.
+`reki-vla` supports `torch` 2.10 to 2.14, `transformers` 5.17 to 5.25 and
+`flash-linear-attention` 0.4.2 to 0.4.x. The pixi environments use the versions in
+`pixi.lock`, among them `torch==2.10.0`, `transformers==5.25.1`,
+`flash-linear-attention==0.4.2` and `lerobot==0.7.0`.
 
 </details>
 
@@ -262,33 +267,31 @@ validation. Only the model changes.
 
 ## Real-robot deployment
 
-Finetune `kyutai/reki-2b` on your robot data
-([docs/training.md](docs/training.md#finetune-on-your-robot)), then serve it over the
-[LeRobot async-inference](https://huggingface.co/docs/lerobot/async) gRPC protocol. The GPU
-machine needs the checkpoint and the `meta/` directory of the finetuning dataset under
-`REKI_DATASETS_ROOT`, or an exported checkpoint
-([docs/training.md](docs/training.md#export)).
+Finetune `kyutai/reki-2b` on your robot data and export it
+([docs/training.md](docs/training.md#finetune-on-your-robot)). Serve the exported checkpoint with
+LeRobot's [`lerobot-policy-server`](https://github.com/huggingface/lerobot/blob/v0.7.0/src/lerobot/remote_inference/README.md).
+In the commands below, `<semantics>` names the units and conventions of your robot. The server and
+`lerobot-rollout` must get the same name.
 
 ```bash
-pixi run python scripts/deploy/policy_server_lerobot.py --ckpt=runs/<run>/checkpoint-N \
-    --dataset=<your_dataset> --port=8080
-# check the server without a robot
-pixi run python scripts/deploy/lerobot_dummy_client.py --ckpt=runs/<run>/checkpoint-N \
-    --dataset=<your_dataset> --server_address=127.0.0.1:8080 --cycles=3 --probe_gate=True
+pixi run python -m lerobot_policy_reki.server_config exports/my_robot --semantics=<semantics> \
+    -o server.yaml
+pixi run lerobot-policy-server --config_path=server.yaml
 # on the robot
-python -m lerobot.async_inference.robot_client --server_address=localhost:8080 \
-    --actions_per_chunk=<n_action_steps> --fps=<dataset fps> --policy_type=reki \
-    --pretrained_name_or_path=reki --robot.type=<robot type> --task="<instruction>" …
+lerobot-rollout --inference.type=remote --inference.deployment=reki \
+    --inference.chunk_merge=append --inference.refill_seconds=0.05 \
+    --inference.semantics=<semantics> --fps=<dataset fps> \
+    --robot.type=<robot type> --task="<instruction>" …
 ```
 
-- The robot uses the state, action and camera names of the recorded dataset. The server maps
-  them by name.
-- `--actions_per_chunk` must equal the `n_action_steps` that the server logs at startup. The
-  server ignores `--policy_type` and `--pretrained_name_or_path`: it serves its `--ckpt`.
-- The server predicts once per `history_stride_s` ([predict cadence](docs/architecture.md#inference)).
-  After 5 s without a prediction, the next one starts a new episode (`--idle_reset_s`).
-- The server binds `127.0.0.1` by default (`--host`). The protocol unpickles client messages:
-  anyone who reaches the port can run code on the machine. Use an SSH tunnel or a trusted network.
+- The robot uses the state, action and camera names of the recorded dataset.
+- Keep `chunk_merge=append` and `refill_seconds=0.05`: the server then predicts once per
+  `history_stride_s` from a fresh observation, as in training
+  ([predict cadence](docs/architecture.md#inference)).
+- `server.yaml` listens on `tcp/127.0.0.1:7447` (`server_config --endpoint` changes it). Use an SSH
+  tunnel or a trusted network to reach it from another machine.
+  On a trusted network, pass `--endpoint=tcp/0.0.0.0:<port>` to `server_config` and
+  `--inference.endpoint=tcp/<gpu host>:<port>` to `lerobot-rollout`.
 
 ## Pretraining
 
@@ -327,7 +330,6 @@ launchers/       Slurm launchers and evaluation protocols
 configs/         pretraining and finetuning configs
 scripts/         training, dry run, checkpoint export
   eval/          sim evaluation, sim servers, results table, video viewer
-  deploy/        real-robot policy server and dummy client
   data/          pretraining data pipeline, benchmark dataset download, conversion, checks
 docs/            architecture, training, data, pretraining data, evaluation
 tests/           tests (cpu, hf and gpu tiers)

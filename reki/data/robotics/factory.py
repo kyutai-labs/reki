@@ -108,8 +108,8 @@ def delta_timestamps(
 def load_leaf(name: str, path: Path, cfg: TrainConfig) -> tuple[Any, int]:
     """(LeRobot dataset, action chunk length) of one training leaf."""
     info = load_info(path)
-    fps = info["fps"]
-    features = info["features"]
+    fps = info.fps
+    features = info.features
     cs = chunk_size_for(cfg, fps)
     spec = DATASETS[name]
     camera_keys = select_top_cameras(spec.cameras, cfg.max_cameras, available=set(features))
@@ -300,7 +300,7 @@ def make_val_dataset(cfg: TrainConfig, dataset_name: str) -> CombinedLeRobotData
         validate_action_pace({dataset_name: cfg.action_pace[dataset_name]}, [dataset_name])
     root = find_lerobot_dir(dataset_name, root=dataset_root(dataset_name))
     info = load_info(root)
-    video_keys = [k for k, ft in info["features"].items() if ft["dtype"] == "video"]
+    video_keys = [k for k, ft in info.features.items() if ft["dtype"] == "video"]
     cameras = DATASETS[dataset_name].cameras
     if cameras and video_keys and not set(video_keys) & set(cameras):
         raise ValueError(

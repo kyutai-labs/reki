@@ -103,19 +103,21 @@ def episode_video_frames(leaf: Path) -> Iterator[tuple[Path, int, int, int, bool
 
 def _decode_starts(path: Path, segments: list[_Segment]) -> None:
     """Decode the first frame of each segment through the training loader's decode."""
-    from reki.data.robotics.factory import VIDEO_TOLERANCE_S
-    from reki.data.robotics.lerobot_patches import (
-        _BoundedDecoderCache,
-        _decode_video_frames_torchcodec_uint8,
-    )
+    from lerobot.datasets.video_utils import VideoDecoderCache, decode_video_frames_torchcodec
 
-    cache = _BoundedDecoderCache(1)
+    from reki.data.robotics.factory import VIDEO_TOLERANCE_S
+
+    cache = VideoDecoderCache(max_size=1)
     starts = [(s.episode, float(s.queries[0])) for s in segments if len(s.queries)]
     for i in range(0, len(starts), DECODE_BATCH):
         batch = starts[i : i + DECODE_BATCH]
         try:
-            _decode_video_frames_torchcodec_uint8(
-                path, [t for _, t in batch], VIDEO_TOLERANCE_S, decoder_cache=cache
+            decode_video_frames_torchcodec(
+                path,
+                [t for _, t in batch],
+                VIDEO_TOLERANCE_S,
+                decoder_cache=cache,
+                return_uint8=True,
             )
         except Exception as e:
             raise ValueError(f"{path}: episodes {batch[0][0]}-{batch[-1][0]}: {e}") from e

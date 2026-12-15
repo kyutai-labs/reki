@@ -1,14 +1,15 @@
 # LeRobot plugin
 
 `lerobot_policy_reki` is a separate distribution ([`pyproject.toml`](pyproject.toml)) that runs a
-finetuned REKI checkpoint through LeRobot's policy API, for example with `lerobot-eval`. It wraps
-`reki.RekiPolicy` and is inference only. `pixi install` installs it, editable, in every environment.
+finetuned REKI checkpoint through LeRobot's policy API, with `lerobot-eval` or
+`lerobot-policy-server`. It wraps `reki.RekiPolicy` and is inference only. `pixi install` installs
+it, editable, in every environment.
 
 ## What LeRobot registers
 
-`register_third_party_plugins()` (which `lerobot-eval` calls) imports every installed
-distribution whose name starts with `lerobot_policy_`. The import registers the policy type `reki`
-(`RekiConfig`) and the env type `reki` (`RekiEnv`, `--env.type=reki`).
+`register_third_party_plugins()` (which `lerobot-eval` and `lerobot-policy-server` call) imports
+every installed distribution whose name starts with `lerobot_policy_`. The import registers the
+policy type `reki` (`RekiConfig`) and the env type `reki` (`RekiEnv`, `--env.type=reki`).
 
 | File | Contents |
 |---|---|
@@ -17,6 +18,7 @@ distribution whose name starts with `lerobot_policy_`. The import registers the 
 | `processor_reki.py` | the pre- and postprocessor |
 | `env_reki.py` | `RekiEnv`: the benchmarks of `scripts/eval/rollout.py` under `lerobot-eval`, with the same tasks, episode seeds, step cap and sim servers |
 | `export.py` | writes the LeRobot files into an exported checkpoint |
+| `server_config.py` | writes the `lerobot-policy-server` YAML of an exported checkpoint |
 
 ## Export
 

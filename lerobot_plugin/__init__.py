@@ -1,4 +1,4 @@
-"""LeRobot plugin for reki: ``lerobot-eval --policy.path=<reki checkpoint>``.
+"""LeRobot plugin for reki: ``lerobot-eval`` and ``lerobot-policy-server`` with a reki checkpoint.
 
 LeRobot imports this distribution (``lerobot_policy_*``) at startup; the imports register the
 ``reki`` policy type and the ``reki`` env type (``--env.type=reki``).

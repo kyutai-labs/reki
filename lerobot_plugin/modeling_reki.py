@@ -2,7 +2,7 @@
 
 ``select_action`` keeps an action queue and predicts only when it is empty, so one predict
 runs every ``n_action_steps`` (= history_stride_s × fps) env steps: the register-memory cadence
-the model was trained with.
+the model was trained with. ``lerobot-policy-server`` calls ``predict_action_chunk`` once per chunk.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from typing import Any
 import numpy as np
 import torch
 from lerobot.configs.policies import PreTrainedConfig
+from lerobot.policies.chunk import ChunkPolicySpec
 from lerobot.policies.pretrained import PreTrainedPolicy
 from lerobot.utils.constants import OBS_STATE
 from torch import Tensor
@@ -73,6 +74,11 @@ class RekiPolicy(PreTrainedPolicy):
     def reset(self) -> None:
         self.reki.reset()
         self._queue.clear()
+
+    def chunk_inference_spec(self) -> ChunkPolicySpec:
+        """Each request returns the ``n_action_steps`` actions played before the next request."""
+        steps = self.config.n_action_steps
+        return ChunkPolicySpec(prediction_steps=steps, execution_steps=steps)
 
     def get_optim_params(self) -> dict:
         raise NotImplementedError("the reki LeRobot plugin is inference-only")

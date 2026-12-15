@@ -121,7 +121,9 @@ def load_lerobot_dir(name: str, lerobot_dir: Path, **kwargs: Any) -> Any:
     prev_level = hf_log.level
     hf_log.setLevel(logging.ERROR)
     try:
-        ds = LeRobotDataset(repo_id=f"local/{name}", root=lerobot_dir, revision="local", **kwargs)
+        ds = LeRobotDataset(
+            repo_id=f"local/{name}", root=lerobot_dir, revision="local", return_uint8=True, **kwargs
+        )
     finally:
         hf_log.setLevel(prev_level)
 

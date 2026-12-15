@@ -52,13 +52,16 @@ def test_decode_error_is_retried(
 
 
 def test_torchcodec_failure_is_a_decode_error(tmp_path: Path) -> None:
-    from reki.data.robotics.combined_dataset import DECODE_ERRORS
-    from reki.data.robotics.lerobot_patches import _decode_video_frames_torchcodec_uint8
+    import lerobot.datasets.video_utils as vu
 
+    from reki.data.robotics.combined_dataset import DECODE_ERRORS
+    from reki.data.robotics.lerobot_patches import install_lerobot_patches
+
+    install_lerobot_patches()
     video = tmp_path / "corrupt.mp4"
     video.write_bytes(b"\x00" * 4096)
     with pytest.raises(DECODE_ERRORS):
-        _decode_video_frames_torchcodec_uint8(video, [0.0], 1e-4)
+        vu.decode_video_frames_torchcodec(video, [0.0], 1e-4)
 
 
 def test_other_error_raises_with_dataset(

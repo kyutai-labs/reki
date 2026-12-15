@@ -1,4 +1,4 @@
-# Parts adapted from Transformers v5.3.0, src/transformers/models/qwen3_5/modeling_qwen3_5.py
+# Parts adapted from Transformers v5.22.1, src/transformers/models/qwen3_5/modeling_qwen3_5.py
 # (_packed_gdn_forward, _PackedQwen3_5DecoderLayer.forward, the attention forward of
 # install_vision_varlen), changed for sequence packing. Copyright 2025 The Qwen Team and The
 # HuggingFace Inc. team. Licensed under the Apache License, Version 2.0
@@ -22,6 +22,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from fla.modules.conv import causal_conv1d
+from fla.modules.fused_norm_gate import rms_norm_gated
 from fla.ops.gated_delta_rule import chunk_gated_delta_rule
 from transformers import AttentionInterface
 from transformers.models.qwen3_5.modeling_qwen3_5 import (
@@ -200,14 +201,9 @@ logging.getLogger(Qwen3_5GatedDeltaNet.__module__).addFilter(
 
 
 def install_vision_varlen(vlm: nn.Module) -> None:
-    """Patch the HF vision tower to launch fewer kernels and host ops. The math is the same.
-
-    - Attention: one ``varlen_attn`` call per layer replaces HF's per-image SDPA loop.
-      The device copy of ``cu_seqlens`` is made once per tower call.
-    - Position tables: HF's ``rot_pos_emb`` / ``fast_pos_embed_interpolate`` are per-image
-      Python loops. The patch computes them once per distinct grid and tiles the result. The
-      rows of each image depend only on its own grid.
-    """
+    """Patch the HF vision tower to launch fewer kernels and host ops. The math is the same:
+    one ``varlen_attn`` call per layer replaces HF's per-image SDPA loop. The device copy of
+    ``cu_seqlens`` is made once per tower call."""
     visual = getattr(getattr(vlm, "model", vlm), "visual", None)
     if visual is None:
         raise RuntimeError("install_vision_varlen: vision tower not found")
@@ -216,8 +212,8 @@ def install_vision_varlen(vlm: nn.Module) -> None:
         "self",
         "hidden_states",
         "cu_seqlens",
-        "rotary_pos_emb",
         "position_embeddings",
+        "max_seqlen",
         "kwargs",
     ]
     for blk in visual.blocks:
@@ -240,8 +236,8 @@ def install_vision_varlen(vlm: nn.Module) -> None:
         self: Any,
         hidden_states: torch.Tensor,
         cu_seqlens: torch.Tensor,
-        rotary_pos_emb: torch.Tensor | None = None,
         position_embeddings: tuple[torch.Tensor, torch.Tensor] | None = None,
+        max_seqlen: int | None = None,
         **kwargs: Any,
     ) -> torch.Tensor:
         assert position_embeddings is not None
@@ -269,20 +265,6 @@ def install_vision_varlen(vlm: nn.Module) -> None:
 
     for blk in visual.blocks:
         blk.attn.forward = types.MethodType(attn_forward, blk.attn)
-
-    # Bound via MethodType (not closures over bound methods) so a deepcopy rebinds to the copy.
-    def per_grid(fn: Any) -> Any:
-        def tiled(self: Any, grid_thw: torch.Tensor) -> torch.Tensor:
-            rows = [tuple(r) for r in grid_thw.tolist()]
-            uniq = {
-                r: fn(self, torch.tensor([r], dtype=grid_thw.dtype)) for r in dict.fromkeys(rows)
-            }
-            return torch.cat([uniq[r] for r in rows])
-
-        return tiled
-
-    for name in ("rot_pos_emb", "fast_pos_embed_interpolate"):
-        setattr(visual, name, types.MethodType(per_grid(getattr(type(visual), name)), visual))
 
 
 def _packed_gdn_forward(
@@ -338,8 +320,14 @@ def _packed_gdn_forward(
         cu_seqlens_cpu=cu_seqlens_cpu,
     )
 
-    core_attn_out = attn.norm(
-        core_attn_out.reshape(-1, attn.head_v_dim), z.reshape(-1, attn.head_v_dim)
+    # FLA's fused gated norm, which training used with Transformers 5.3.0 (5.22.1 uses a torch one).
+    core_attn_out = rms_norm_gated(
+        core_attn_out.reshape(-1, attn.head_v_dim),
+        z.reshape(-1, attn.head_v_dim),
+        attn.norm.weight,
+        None,
+        activation=attn.activation,
+        eps=attn.layer_norm_epsilon,
     )
     return attn.out_proj(core_attn_out.reshape(batch_size, seq_len, -1))
 
@@ -367,7 +355,7 @@ class _PackedQwen3_5DecoderLayer(Qwen3_5DecoderLayer):
         residual = hidden_states
         hidden_states = self.input_layernorm(hidden_states)
 
-        if self.layer_type == "linear_attention":
+        if self.block_type == "linear_attention":
             if gdn_cu_seqlens is None:
                 raise ValueError("packed GDN layer requires gdn_cu_seqlens (packed BS=1)")
             assert past_key_values is None, "packed GDN forward is cache-free"
@@ -408,11 +396,10 @@ class _SelectMRoPERotary(Qwen3_5TextRotaryEmbedding):
 
     mrope_axis: torch.Tensor
 
-    def apply_interleaved_mrope(
-        self, freqs: torch.Tensor, mrope_section: list[int]
-    ) -> torch.Tensor:
+    def recomposition_frequencies(self, freq: torch.Tensor) -> torch.Tensor:
         axis = self.mrope_axis
-        return torch.where(axis == 1, freqs[1], torch.where(axis == 2, freqs[2], freqs[0]))
+        sel = torch.where(axis == 1, freq[1], torch.where(axis == 2, freq[2], freq[0]))
+        return torch.cat((sel, sel), dim=-1)
 
 
 def install_mrope_select(rotary: nn.Module) -> None:

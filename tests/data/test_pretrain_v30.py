@@ -94,7 +94,7 @@ def test_check_leaf_without_band_names_the_stats_command(tmp_path: Path) -> None
 
 
 def test_write_leaf_rolls_data_files(tmp_path: Path) -> None:
-    write_leaf(_episodes(4), tmp_path / "leaf", fps=10, robot_type="test", data_file_mb=0)
+    write_leaf(_episodes(4), tmp_path / "leaf", fps=10, robot_type="test", data_file_mb=1e-6)
     assert len(list((tmp_path / "leaf" / "data").glob("*/*.parquet"))) == 4
 
 
