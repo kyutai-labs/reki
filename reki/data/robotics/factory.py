@@ -259,6 +259,7 @@ def make_combined_dataset(
             "Curation: %d frames filtered (kept %d/%d)", n_drop, sum(kept_sizes), sum(sizes)
         )
     ratios = robot_sampling_ratios(cfg, leaf_names, kept_sizes)
+    robot_ds.retry_sampler = RatioSampler(sizes, ratios, 0, kept_local)
 
     dataset: CombinedLeRobotDataset | ConcatDataset = robot_ds
     all_names, all_sizes, all_kept, all_kept_local = leaf_names, sizes, kept_sizes, kept_local

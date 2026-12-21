@@ -117,20 +117,24 @@ class RatioSampler(Sampler[int]):
 
     def __iter__(self):  # type: ignore[override]
         for _ in range(self._num_samples):
-            r = random.random()
-            cum = 0.0
-            ds_idx = self._last_sampled
-            for i, ratio in enumerate(self._ratios):
-                cum += ratio
-                if r < cum:
-                    ds_idx = i
-                    break
-            kept = self._kept_local[ds_idx] if self._kept_local is not None else None
-            if kept is not None:
-                local_idx = int(kept[random.randrange(len(kept))])
-            else:
-                local_idx = random.randint(0, self._sizes[ds_idx] - 1)
-            yield self._offsets[ds_idx] + local_idx
+            yield self.draw()
+
+    def draw(self) -> int:
+        """One combined index: a leaf by ratio, then a uniform (kept) frame of that leaf."""
+        r = random.random()
+        cum = 0.0
+        ds_idx = self._last_sampled
+        for i, ratio in enumerate(self._ratios):
+            cum += ratio
+            if r < cum:
+                ds_idx = i
+                break
+        kept = self._kept_local[ds_idx] if self._kept_local is not None else None
+        if kept is not None:
+            local_idx = int(kept[random.randrange(len(kept))])
+        else:
+            local_idx = random.randint(0, self._sizes[ds_idx] - 1)
+        return self._offsets[ds_idx] + local_idx
 
 
 def cap_weights_by_epochs(
