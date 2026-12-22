@@ -61,6 +61,7 @@ from reki.data.robotics.registry import (
     mirrored_name,
     recenters_state_roll,
 )
+from reki.data.robotics.sampling import RatioSampler
 from reki.data.robotics.subtasks import (
     DEFAULT_LOOKUP,
     interval_success,
@@ -125,6 +126,10 @@ class CombinedLeRobotDataset(Dataset):
     action chunk length of leaf ``i``. Without ``preprocessor`` an item holds the raw
     ``images`` instead of tokens. ``read_dropped_sidecar=False`` keeps the episodes of
     ``meta/dropped_episodes.json``.
+
+    After a failed read, the next index is drawn with ``retry_sampler``: uniform over the kept
+    frames by default, the training mix when ``make_combined_dataset`` sets it. After 20 failed
+    reads in a row from one leaf, a warning is logged.
     """
 
     _MAX_RETRIES = 20
@@ -246,7 +251,10 @@ class CombinedLeRobotDataset(Dataset):
                 self.chunk_sizes[ds_idx],
             )
             self._kept.append(None if len(kept) == len(ds) else kept)
-        self._cum_kept = list(itertools.accumulate(self.kept_frame_counts()))
+        counts = self.kept_frame_counts()
+        ratios = [c / sum(counts) for c in counts]
+        self.retry_sampler = RatioSampler([len(ds) for ds in self.datasets], ratios, 0, self._kept)
+        self._failures = [0] * len(self.datasets)
         self._speed_bins = [
             _speed_bins(ds, cfg.speed_bin_width) if cfg.use_speed_metadata else None
             for ds in self.datasets
@@ -417,15 +425,6 @@ class CombinedLeRobotDataset(Dataset):
         pos = int(np.searchsorted(kept, local))
         return pos < len(kept) and int(kept[pos]) == local
 
-    def _random_kept_index(self) -> int:
-        """A combined index drawn uniformly over the kept frames of all leaves."""
-        r = random.randrange(self._cum_kept[-1])
-        ds_idx = bisect.bisect_right(self._cum_kept, r)
-        local = r - (self._cum_kept[ds_idx - 1] if ds_idx > 0 else 0)
-        kept = self._kept[ds_idx]
-        offset = self._cum_sizes[ds_idx - 1] if ds_idx > 0 else 0
-        return offset + (local if kept is None else int(kept[local]))
-
     # ------------------------------------------------------------------ items
 
     def __len__(self) -> int:
@@ -434,10 +433,13 @@ class CombinedLeRobotDataset(Dataset):
     def __getitem__(self, idx: int) -> dict[str, Any]:
         assert self.is_kept(idx % len(self)), f"index {idx} is not a kept frame"
         for attempt in range(self._MAX_RETRIES):
+            ds_idx = bisect.bisect_right(self._cum_sizes, idx % len(self))
             try:
-                return self._getitem_inner(idx)
+                item = self._getitem_inner(idx)
+                self._failures[ds_idx] = 0
+                return item
             except _SkipSampleError:
-                idx = self._random_kept_index()
+                pass
             except DECODE_ERRORS as e:
                 ds_name, local = self._locate(idx)
                 logger.warning(
@@ -450,13 +452,21 @@ class CombinedLeRobotDataset(Dataset):
                     e,
                     exc_info=True,
                 )
-                idx = self._random_kept_index()
             except Exception as e:
                 ds_name, local = self._locate(idx)
                 raise RuntimeError(
                     f"Sample idx={idx} (dataset={ds_name}, local={local}) failed: "
                     f"{type(e).__name__}: {e}"
                 ) from e
+            self._failures[ds_idx] += 1
+            if self._failures[ds_idx] == self._MAX_RETRIES:
+                logger.warning(
+                    "Dataset %s: %d reads failed in a row (decode error or no usable camera). "
+                    "This dataset is probably corrupt.",
+                    self.datasets[ds_idx].repo_id,
+                    self._MAX_RETRIES,
+                )
+            idx = self.retry_sampler.draw()
         raise RuntimeError(f"All {self._MAX_RETRIES} retries hit decode errors")
 
     def _locate(self, idx: int) -> tuple[str, int]:

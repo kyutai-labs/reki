@@ -72,7 +72,7 @@ def test_sampler_draws_kept_frames_only(
         assert int(item["frame_index"]) == i % 20 and int(item["episode_index"]) == i // 20
     with pytest.raises(AssertionError, match="not a kept frame"):
         ds[25]
-    redraws = {ds._random_kept_index() for _ in range(500)}
+    redraws = {ds.retry_sampler.draw() for _ in range(500)}
     assert redraws <= set(KEPT) and np.isin(KEPT, list(redraws)).mean() > 0.9
 
 
